@@ -1,0 +1,63 @@
+name: Publish pyqallocation to PyPI
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and test distributions
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install build and test tools
+        run: python -m pip install build twine pytest
+
+      - name: Build and check the source distribution and wheel
+        run: |
+          python -m build
+          python -m twine check --strict dist/*
+
+      - name: Test the installed wheel
+        run: |
+          python -m pip install dist/*.whl
+          python -m pip check
+          python -I -m pytest -q
+          python -I examples/quickstart.py
+          python -I examples/paper_scenarios.py
+
+      - name: Save tested distributions
+        uses: actions/upload-artifact@v6
+        with:
+          name: pyqallocation-dist
+          path: |
+            dist/*.whl
+            dist/*.tar.gz
+          if-no-files-found: error
+
+  publish:
+    name: Publish tested distributions to PyPI
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: pyqallocation-dist
+          path: dist/
+
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          user: __token__
+          password: ${{ secrets.PYPI_API_TOKEN }}
+          attestations: false
